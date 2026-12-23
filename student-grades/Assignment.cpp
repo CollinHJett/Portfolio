@@ -4,3 +4,7 @@
 
 #include "Assignment.h"
 #include "AssignmentType.h"
+
+Assignment::Assignment(const std::string& assignName, int maxPoints, int dueDate)
+    : assignName(assignName), maxPoints(maxPoints), dueDate(dueDate) {
+}
