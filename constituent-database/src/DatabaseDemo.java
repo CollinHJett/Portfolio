@@ -1,30 +1,16 @@
-import java.security.NoSuchAlgorithmException;
-import java.util.InputMismatchException;
 import java.util.Scanner;
 import java.util.HashMap;
-import java.util.Map;
-import java.util.Set;
 import java.util.UUID;
 //An edit of my original program - this version separates each function into individual methods
-//All output will be reversed on account of the RSACipher test - for now
+//Names, counties and affiliations are encrypted before they are stored, and decrypted when they are shown
 
 public class DatabaseDemo {
     //The reason why I have this here is to initialize all the variables we need - I put them here so
     //That they are initialized throughout all the program, including the various methods
     private static final Scanner keyboard = new Scanner(System.in);
-    private static RSACipher rsaCipher = null;
-    static {
-        try {
-            rsaCipher = new RSACipher();
-        } catch (NoSuchAlgorithmException e) {
-            //noinspection CallToPrintStackTrace
-            e.printStackTrace();
-            System.exit(-1); // Exit the program if RSA algorithm isn't available.
-        }
-    }
+    private static final ReverseCipher cipher = new ReverseCipher();
     private static final HashMap<UUID, Constituent> database = new HashMap<>();
     private static int option;
-    private static final UUID jimId = UUID.randomUUID();
     private static final int VIEW_DATABASE = 1;
     private static final int ADD_CONSTITUENT = 2;
     private static final int SEARCH_CONSTITUENT = 3;
@@ -33,44 +19,38 @@ public class DatabaseDemo {
 
 
     public static void main(String[] args) {
-        Constituent jim = new Constituent("Jim Banks", 38, "Cuyahoga", "Republican");
-        database.put(jimId, jim);
+        //A made-up record, so there is something to look at right away
+        storeConstituent("Jane Doe", 38, "Cuyahoga", "Independent");
         boolean working = true;
         while (working) {
             displayMenu();
-            try {
-                switch (option) {
+            switch (option) {
 
 
-                    case VIEW_DATABASE: {
-                        viewDatabase();
-                        break;
-                    }
-                    case ADD_CONSTITUENT: {
-                        addConstituent();
-                        break;
-                    }
-                    case SEARCH_CONSTITUENT: {
-                        searchConstituent();
-                        break;
-                    }
-                    case EDIT_CONSTITUENT: {
-                        editConstituent();
-                        break;
-                    }
-                    case CLOSE_DATABASE: {
-                        System.out.println("Closing database...");
-                        working = false;
-                        break;
-                    }
-                    default: {
-                        System.out.println("Invalid option! Please only select integers 1-5.");
-                    }
+                case VIEW_DATABASE: {
+                    viewDatabase();
+                    break;
                 }
-            } catch (InputMismatchException e) {
-                System.out.println("Invalid option! Please try again.");
-            } catch (RuntimeException e) {
-                System.out.println("An error occurred. Please try again.");
+                case ADD_CONSTITUENT: {
+                    addConstituent();
+                    break;
+                }
+                case SEARCH_CONSTITUENT: {
+                    searchConstituent();
+                    break;
+                }
+                case EDIT_CONSTITUENT: {
+                    editConstituent();
+                    break;
+                }
+                case CLOSE_DATABASE: {
+                    System.out.println("Closing database...");
+                    working = false;
+                    break;
+                }
+                default: {
+                    System.out.println("Invalid option! Please only select integers 1-5.");
+                }
             }
         }
     }
@@ -78,9 +58,8 @@ public class DatabaseDemo {
 
     //This method allows the user to view the current entries in the database.
     public static void viewDatabase() {
-        Set<Map.Entry<UUID, Constituent>> entries = database.entrySet();
-        for (Map.Entry<UUID, Constituent> entry : entries) {
-            System.out.println(entry.getValue());
+        for (UUID id : database.keySet()) {
+            printConstituent(id);
         }
     }
 
@@ -96,16 +75,10 @@ public class DatabaseDemo {
             System.out.println("5: Close Database - Exit the program");
             System.out.print("Please select an option (1-5): ");
             try {
-                option = keyboard.nextInt();
-                keyboard.nextLine();  // Consume the newline left-over
+                option = Integer.parseInt(readLine());
                 break;  // Exit the loop if input is successful
-            } catch (InputMismatchException e) {
-                System.out.println("Invalid input! Please enter a number between 1 and 5.");
-                keyboard.nextLine();  // Consume the bad input
             } catch (NumberFormatException e) {
-                System.out.println("Invalid input! Please enter a valid number.");
-            } catch (RuntimeException e) {
-                System.out.println("An error occurred. Please try again.");
+                System.out.println("Invalid input! Please enter a number between 1 and 5.");
             }
         } while (true);
     }
@@ -114,118 +87,135 @@ public class DatabaseDemo {
     //This allows the user to add a constituent should they wish to
     private static void addConstituent() {
         System.out.println("Please enter the name of the new Constituent: ");
-        try {
-            String newName = rsaCipher.encryptData(keyboard.nextLine());
-            int newAge;
-            UUID newId = UUID.randomUUID();
-            while (true) {
-                System.out.println("Please enter the age of the new Constituent: ");
-                String inputAge = keyboard.nextLine();
-                try {
-                    newAge = Integer.parseInt(inputAge); // Attempts to convert the input into an integer
-                    break; // Breaks the loop if successful
-                } catch (NumberFormatException e) {
-                    System.out.println("Invalid age. Please enter a valid number."); // Handles non-integer inputs
-                }
-            }
+        String newName = readLine();
+        int newAge = promptAge("Please enter the age of the new Constituent: ");
+        System.out.println("Please enter the county of the new Constituent: ");
+        String newCounty = readLine();
+        System.out.println("Please enter the party affiliation of the new Constituent: ");
+        String newAffiliation = readLine();
 
-
-            System.out.println("Please enter the county of the new Constituent: ");
-            String newCounty = rsaCipher.encryptData(keyboard.nextLine());
-
-
-            System.out.println("Please enter the party affiliation of the new Constituent: ");
-            String newAffiliation = rsaCipher.encryptData(keyboard.nextLine());
-
-
-            Constituent newConstituent = new Constituent(newName, newAge, newCounty, newAffiliation);
-            database.put(newId, newConstituent); // Adds the new constituent with a unique ID
-            System.out.println("Added constituent to the database.");
-
-
-        } catch (Exception e) {
-            System.out.println("An error occurred during encryption. Please try again.");
-        }
+        UUID newId = storeConstituent(newName, newAge, newCounty, newAffiliation);
+        System.out.println("Added constituent to the database. Their ID is " + newId);
     }
 
 
     //This allows the user to search a constituent should they wish to
     private static void searchConstituent() {
-        System.out.println("Enter constituent ID: ");
-        String input = keyboard.next();
-        try {
-            UUID keySearch = UUID.fromString(input);
-            if (database.containsKey(keySearch)) {
-                System.out.println(database.get(keySearch));
-            } else {
-                System.out.println("Constituent not found in the database.");
-            }
-        } catch (IllegalArgumentException e) {
-            System.out.println("Invalid UUID entered.");
+        UUID keySearch = promptId();
+        if (keySearch != null) {
+            printConstituent(keySearch);
         }
     }
 
 
     //This method allows the user to edit a constituent should they wish to
     private static void editConstituent() {
-        System.out.println("Enter constituent ID: ");
-        UUID keySearch = UUID.randomUUID();
-        keyboard.nextLine();
-
-
-        if (database.containsKey(keySearch)) {
-            System.out.println("\nWhat would you like to edit?");
-            System.out.println("1 - Name");
-            System.out.println("2 - Age");
-            System.out.println("3 - County");
-            System.out.println("4 - Party Affiliation");
-            int selection = keyboard.nextInt();
-            try {
-                switch (selection) {
-                    case 1: {
-                        System.out.println("Enter new name: ");
-                        keyboard.nextLine();
-                        String newName = keyboard.nextLine();
-                        database.get(keySearch).setName(newName);
-                        System.out.println("Name updated!");
-                        break;
-                    }
-                    case 2: {
-                        System.out.println("Enter new age: ");
-                        int newAge = keyboard.nextInt();
-                        database.get(keySearch).setAge(newAge);
-                        System.out.println("Age updated!");
-                        break;
-                    }
-                    case 3: {
-                        System.out.println("Enter new county: ");
-                        keyboard.nextLine();
-                        String newCounty = keyboard.nextLine();
-                        database.get(keySearch).setCounty(newCounty);
-                        System.out.println("County updated!");
-                        break;
-                    }
-                    case 4: {
-                        System.out.println("Enter new party affiliation: ");
-                        keyboard.nextLine();
-                        String newAffiliation = keyboard.nextLine();
-                        database.get(keySearch).setAffiliation(newAffiliation);
-                        System.out.println("Party affiliation updated!");
-                        break;
-                    }
-                    default:
-                        System.out.println("Invalid option! Please try again");
-                }
-            } catch (IllegalArgumentException e) {
-                System.out.println("Please enter a number 1-4");
-                keyboard.nextLine();
-            } catch (RuntimeException e) {
-                System.out.println("An error occurred. Please try again.");
-            }
+        UUID keySearch = promptId();
+        if (keySearch == null) {
+            return;
         }
-        else {
-            System.out.println("Constituent ID not found. Please try again.");
+
+        Constituent constituent = database.get(keySearch);
+        System.out.println("\nWhat would you like to edit?");
+        System.out.println("1 - Name");
+        System.out.println("2 - Age");
+        System.out.println("3 - County");
+        System.out.println("4 - Party Affiliation");
+        switch (readLine()) {
+            case "1": {
+                System.out.println("Enter new name: ");
+                constituent.setName(cipher.encryptData(readLine()));
+                System.out.println("Name updated!");
+                break;
+            }
+            case "2": {
+                constituent.setAge(promptAge("Enter new age: "));
+                System.out.println("Age updated!");
+                break;
+            }
+            case "3": {
+                System.out.println("Enter new county: ");
+                constituent.setCounty(cipher.encryptData(readLine()));
+                System.out.println("County updated!");
+                break;
+            }
+            case "4": {
+                System.out.println("Enter new party affiliation: ");
+                constituent.setAffiliation(cipher.encryptData(readLine()));
+                System.out.println("Party affiliation updated!");
+                break;
+            }
+            default:
+                System.out.println("Invalid option! Please try again");
         }
     }
-}
 
+
+    //This encrypts a new record, adds it to the database and returns the unique ID it was given
+    private static UUID storeConstituent(String name, int age, String county, String affiliation) {
+        UUID newId = UUID.randomUUID();
+        database.put(newId, new Constituent(
+                cipher.encryptData(name),
+                age,
+                cipher.encryptData(county),
+                cipher.encryptData(affiliation)));
+        return newId;
+    }
+
+
+    //This shows one record along with its ID, decrypting it first so that it's readable
+    private static void printConstituent(UUID id) {
+        Constituent stored = database.get(id);
+        Constituent readable = new Constituent(
+                cipher.decryptData(stored.getName()),
+                stored.getAge(),
+                cipher.decryptData(stored.getCounty()),
+                cipher.decryptData(stored.getAffiliation()));
+        System.out.println("\nID: " + id);
+        System.out.println(readable);
+    }
+
+
+    //This asks for an ID and returns it if it's in the database - otherwise it says what's wrong and returns null
+    private static UUID promptId() {
+        System.out.println("Enter constituent ID (View Database shows them): ");
+        try {
+            UUID id = UUID.fromString(readLine());
+            if (database.containsKey(id)) {
+                return id;
+            }
+            System.out.println("Constituent not found in the database.");
+        } catch (IllegalArgumentException e) {
+            System.out.println("Invalid UUID entered.");
+        }
+        return null;
+    }
+
+
+    //This keeps asking for an age until it gets one that makes sense
+    private static int promptAge(String prompt) {
+        while (true) {
+            System.out.println(prompt);
+            try {
+                int age = Integer.parseInt(readLine()); // Attempts to convert the input into an integer
+                if (age >= 0) {
+                    return age;
+                }
+                System.out.println("Invalid age. Age can't be negative.");
+            } catch (NumberFormatException e) {
+                System.out.println("Invalid age. Please enter a valid number."); // Handles non-integer inputs
+            }
+        }
+    }
+
+
+    //Every answer is read as a whole line, so nothing is left over to trip up the next question
+    private static String readLine() {
+        if (!keyboard.hasNextLine()) {
+            //The input has ended (Ctrl+D / Ctrl+Z), so there is nothing left to ask
+            System.out.println("\nClosing database...");
+            System.exit(0);
+        }
+        return keyboard.nextLine().trim();
+    }
+}
