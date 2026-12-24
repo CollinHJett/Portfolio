@@ -11,10 +11,13 @@ namespace Scenes.scripts
 
         [Header("Death Logic Variables")] private bool _active = true;
         private Collider2D _collider;
+        private PlayerMovement _movement;
 
 
         void Start()
         {
+            _collider = GetComponent<Collider2D>();
+            _movement = GetComponent<PlayerMovement>();
             currentHealth = maxHealth;
             healthBar.SetMaxHealth(maxHealth);
         }
@@ -22,7 +25,7 @@ namespace Scenes.scripts
         public void TakeDamage(float damage)
         {
             currentHealth -= damage;
-            healthBar.SetHealth(currentHealth / maxHealth * 10); // Update percentage
+            healthBar.SetHealth(currentHealth); // The bar already knows the max health, so it works out the percentage
 
             if (currentHealth <= 0)
             {
@@ -32,11 +35,15 @@ namespace Scenes.scripts
 
         public void Die()
         {
-            _active = false;
-            if (_collider != null)
+            // The player can only die once
+            if (!_active)
             {
-                _collider.enabled = false;
+                return;
             }
+
+            _active = false;
+            _movement.StopControls();
+            _collider.enabled = false; // Lets the player fall through the ground
         }
     }
 }

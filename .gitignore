@@ -1,0 +1,14 @@
+# C++ / CMake build output
+build/
+cmake-build-*/
+*.exe
+*.o
+*.obj
+
+# Java build output
+out/
+*.class
+
+# Editor settings
+.idea/
+.vscode/

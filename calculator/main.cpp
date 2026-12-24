@@ -1,26 +1,43 @@
+#include <cstdlib>
 #include <iostream>
-#include <vector>
 #include <limits>
+#include <sstream>
+#include <string>
+#include <vector>
 
 using namespace std;
 //This program is, for all intents and purposes, just a calculator.
 //I wanted to make sure that it was polished, however, and made sure to include
 //Comprehensive error checking as to "cover all bases" so to speak
 
+//reads a whole line at a time, so what's left of a bad input can't end up answering the next question
+string readLine() {
+    string line;
+    if(!getline(cin >> ws, line)) {
+        //the input has ended (Ctrl+D / Ctrl+Z), so there is nothing left to ask
+        cout << endl;
+        exit(0);
+    }
+    return line;
+}
+
+//only true if the whole line is one value of the right type - "12abc" isn't a number and "3.7" isn't an int
+template <typename T>
+bool parseLine(const string& line, T& value) {
+    istringstream input(line);
+    string leftover;
+    return input >> value && !(input >> leftover);
+}
+
 //error checking method so i dont have to manually do it every time
-float promptFloat(const string& prompt) {
+double promptNumber(const string& prompt) {
     while(true) {
         cout << prompt;
-        float num;
-        cin >> num;
-
-        if(!cin.fail()) {
+        double num = 0;
+        if(parseLine(readLine(), num)) {
             return num;
-        } else {
-            cin.clear();
-            cin.ignore(numeric_limits<streamsize>::max(), '\n');
-            cout << "Invalid input! Please try again." << endl;
         }
+        cout << "Invalid input! Please try again." << endl;
     }
 }
 
@@ -42,14 +59,14 @@ void Menu() {
     cout << "Please select an option (1-5): ";
 }
 
-vector<float> Results;
+vector<double> Results;
 
 void Divide() {
-    float num1 = promptFloat("Enter the first number: ");
+    double num1 = promptNumber("Enter the first number: ");
     while(true){
-        float num2 = promptFloat("Enter the second number: ");
+        double num2 = promptNumber("Enter the second number: ");
         if(num2 != 0) {
-            float quotient = num1 / num2;
+            double quotient = num1 / num2;
             cout << num1 << " / " << num2 << " = " << quotient << "\n";
             Results.push_back(quotient);
             break;
@@ -60,39 +77,38 @@ void Divide() {
 }
 
 void Multiply() {
-    float num1 = promptFloat("Enter the first number: ");
-    float num2 = promptFloat("Enter the second number: ");
-    float product = num1 * num2;
+    double num1 = promptNumber("Enter the first number: ");
+    double num2 = promptNumber("Enter the second number: ");
+    double product = num1 * num2;
     cout << num1 << " x " << num2 << " = " << product << "\n";
     Results.push_back(product);
 }
 
 void Subtract() {
-    float num1 = promptFloat("Enter the first number: ");
-    float num2 = promptFloat("Enter the second number: ");
-    float difference = num1 - num2;
+    double num1 = promptNumber("Enter the first number: ");
+    double num2 = promptNumber("Enter the second number: ");
+    double difference = num1 - num2;
     cout << num1 << " - " << num2 << " = " << difference << "\n";
     Results.push_back(difference);
 }
 
 void Add() {
-    float num1 = promptFloat("Enter the first number: ");
-    float num2 = promptFloat("Enter the second number: ");
-    float sum = num1 + num2;
+    double num1 = promptNumber("Enter the first number: ");
+    double num2 = promptNumber("Enter the second number: ");
+    double sum = num1 + num2;
     cout << num1 << " + " << num2 << " = " << sum << "\n";
     Results.push_back(sum);
 }
 
 int main() {
+    //show every digit a double can be trusted with, instead of rounding to 6
+    cout.precision(numeric_limits<double>::digits10);
     bool selecting = true;
     while(selecting){
         Menu();
-        int option;
-        cin >> option;
+        int option = 0;
         //if the user inputs something other then an int, we don't want the program to explode
-        if(cin.fail()) {
-            cin.clear();
-            cin.ignore(numeric_limits<streamsize>::max(), '\n');
+        if(!parseLine(readLine(), option)) {
             cout << "Please enter an integer!" << "\n";
         }
         else {
